@@ -15,6 +15,12 @@ class _Rect(ctypes.Structure):
     _fields_ = [("left", wintypes.LONG), ("top", wintypes.LONG), ("right", wintypes.LONG), ("bottom", wintypes.LONG)]
 
 
+class _WindowPlacement(ctypes.Structure):
+    _fields_ = [("length", wintypes.UINT), ("flags", wintypes.UINT), ("showCmd", wintypes.UINT),
+                ("ptMinPosition", wintypes.POINT), ("ptMaxPosition", wintypes.POINT),
+                ("rcNormalPosition", _Rect)]
+
+
 class _BitmapInfoHeader(ctypes.Structure):
     _fields_ = [
         ("biSize", wintypes.DWORD), ("biWidth", wintypes.LONG), ("biHeight", wintypes.LONG),
@@ -191,6 +197,10 @@ class WindowsInputBridge:
         self.user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
                                              ctypes.c_int, ctypes.c_int, wintypes.UINT]
         self.user32.SetWindowPos.restype = wintypes.BOOL
+        self.user32.GetWindowPlacement.argtypes = [wintypes.HWND, ctypes.POINTER(_WindowPlacement)]
+        self.user32.GetWindowPlacement.restype = wintypes.BOOL
+        self.user32.SetWindowPlacement.argtypes = [wintypes.HWND, ctypes.POINTER(_WindowPlacement)]
+        self.user32.SetWindowPlacement.restype = wintypes.BOOL
         self.user32.GetWindowDC.argtypes = [wintypes.HWND]
         self.user32.GetWindowDC.restype = wintypes.HDC
         self.user32.GetDC.argtypes = [wintypes.HWND]
@@ -295,6 +305,7 @@ class WindowsInputBridge:
         else:
             self._restore_layer_windows()
             self._restore_aligned_window()
+            self.__dict__.pop("_saved_placements", None)
             self._release_mouse_buttons()
             self._exclusive_input = False
             self._mouse_target_hwnd = 0
@@ -445,6 +456,7 @@ class WindowsInputBridge:
             x, y = int(item.get("x", 0)), int(item.get("y", 0))
             width, height = int(item.get("width", 0)), int(item.get("height", 0))
             if hwnd not in self._layer_windows:
+                self._save_placement(hwnd)
                 old = _Rect()
                 if not self.user32.GetWindowRect(hwnd, ctypes.byref(old)):
                     continue
@@ -463,18 +475,100 @@ class WindowsInputBridge:
                     hwnd, ctypes.byref(color), ctypes.byref(alpha), ctypes.byref(flags)))
                 self._layer_windows[hwnd] = ((old.left, old.top, old.right - old.left, old.bottom - old.top),
                                              style, int(color.value), int(alpha.value), int(flags.value) if had_alpha else 0)
-                if self.user32.IsIconic(hwnd):
-                    self.user32.ShowWindow(hwnd, self.SW_RESTORE)
                 set_style(hwnd, self.GWL_EXSTYLE, style | self.WS_EX_LAYERED)
             opacity = max(1, min(255, round(int(item.get("opacity", 100)) * 255 / 100)))
             self.user32.SetLayeredWindowAttributes(hwnd, 0, opacity, self.LWA_ALPHA)
-            if item.get("keep_size"):
-                # The UI does not know this source's size yet (no frame): move
-                # it into place but never stretch the real window to a guess.
-                self.user32.SetWindowPos(hwnd, None, x, y, 0, 0, self.SWP_NOZORDER | self.SWP_NOSIZE)
-            else:
-                self.user32.SetWindowPos(hwnd, None, x, y, width, height, self.SWP_NOZORDER)
+            keep = bool(item.get("keep_size"))
+            self._layer_targets[hwnd] = (x, y, width, height, keep)
+            self._place_layer_window(hwnd, x, y, width, height, keep)
         self._update_layer_input()
+        self._start_layer_watchdog()
+
+    def _start_layer_watchdog(self) -> None:
+        """Keep source windows on their boxes for the whole multitask session.
+
+        Some apps (Chromium/Electron) re-apply their own size a moment after being
+        placed, or later (focus, DPI or display changes). Check soon after each
+        layout and then once a second while the layout is active.
+        """
+        self.__dict__["_layer_watchdog_kick"] = time.monotonic()
+        thread = self.__dict__.get("_layer_watchdog")
+        if thread is not None and thread.is_alive():
+            return
+
+        def watch() -> None:
+            schedule = (0.15, 0.5, 1.0)
+            last_kick = None
+            step = 0
+            while self._layer_layout_active and getattr(self, "_exclusive_input", False):
+                kick = self.__dict__.get("_layer_watchdog_kick")
+                if kick != last_kick:
+                    last_kick, step = kick, 0
+                delay = schedule[step] - (schedule[step - 1] if step else 0) if step < len(schedule) else 1.0
+                step += 1
+                time.sleep(delay)
+                try:
+                    self._reapply_layer_targets()
+                except Exception:
+                    pass
+
+        thread = threading.Thread(target=watch, name="multimin-layer-watchdog", daemon=True)
+        self.__dict__["_layer_watchdog"] = thread
+        thread.start()
+
+    @property
+    def _layer_targets(self) -> dict[int, tuple[int, int, int, int, bool]]:
+        return self.__dict__.setdefault("_layer_target_rects", {})
+
+    def _place_layer_window(self, hwnd: int, x: int, y: int, width: int, height: int, keep_size: bool) -> None:
+        self._make_normal(hwnd, x, y, 0 if keep_size else width, 0 if keep_size else height)
+        left, top, right, bottom = self._frame_margins(hwnd)
+        if keep_size:
+            # The UI does not know this source's size yet (no frame): move
+            # it into place but never stretch the real window to a guess.
+            self.user32.SetWindowPos(hwnd, None, x - left, y - top, 0, 0, self.SWP_NOZORDER | self.SWP_NOSIZE)
+        else:
+            self.user32.SetWindowPos(hwnd, None, x - left, y - top, width + left + right,
+                                     height + top + bottom, self.SWP_NOZORDER)
+
+    def _reapply_layer_targets(self) -> None:
+        if (not self._layer_layout_active or not getattr(self, "_exclusive_input", False)
+                or getattr(self, "screenshot_selecting", False)):
+            return
+        for hwnd, (x, y, width, height, keep) in list(self._layer_targets.items()):
+            if hwnd not in self._layer_windows or not self.user32.IsWindow(hwnd):
+                continue
+            # A window that was minimized again always needs placing; otherwise
+            # compare where its visible frame is with its box.
+            if not self.user32.IsIconic(hwnd):
+                if keep or self._visible_frame_matches(hwnd, x, y, width, height):
+                    continue
+            self._place_layer_window(hwnd, x, y, width, height, keep)
+
+    def _frame_margins(self, hwnd: int) -> tuple[int, int, int, int]:
+        """Invisible resize borders (left, top, right, bottom) around a window's visible frame.
+
+        Captures contain only the visible frame, so a window sized to its preview
+        box produced frames a few pixels smaller than the box. Drawing them stretched
+        by that small fraction blurred every source. Outsetting the window by these
+        margins makes the captured frame exactly the preview size (drawn 1:1).
+        """
+        try:
+            dwmapi = self.__dict__.get("_dwmapi")
+            if dwmapi is None:
+                dwmapi = ctypes.WinDLL("dwmapi", use_last_error=True)
+                dwmapi.DwmGetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+                self._dwmapi = dwmapi
+            window, visible = _Rect(), _Rect()
+            if not self.user32.GetWindowRect(hwnd, ctypes.byref(window)):
+                return 0, 0, 0, 0
+            if dwmapi.DwmGetWindowAttribute(hwnd, 9, ctypes.byref(visible), ctypes.sizeof(visible)) != 0:
+                return 0, 0, 0, 0
+            margins = (visible.left - window.left, visible.top - window.top,
+                       window.right - visible.right, window.bottom - visible.bottom)
+            return margins if all(0 <= value <= 64 for value in margins) else (0, 0, 0, 0)
+        except (AttributeError, OSError, ctypes.ArgumentError, TypeError):
+            return 0, 0, 0, 0
 
     def _update_layer_input(self) -> None:
         get_style = self.user32.GetWindowLongPtrW
@@ -503,11 +597,55 @@ class WindowsInputBridge:
         native_order = [hwnd for hwnd in self._layer_order if hwnd != self._mouse_target_hwnd]
         if self._mouse_target_hwnd in self._layer_order:
             native_order.insert(0, self._mouse_target_hwnd)
+        raised_topmost = False
         for hwnd in reversed(native_order):
-            if hwnd in self._layer_windows and self.user32.IsWindow(hwnd):
-                if not int(self.user32.GetWindowLongPtrW(hwnd, self.GWL_EXSTYLE)) & self.WS_EX_TOPMOST:
-                    self.user32.SetWindowPos(hwnd, self.HWND_TOPMOST, 0, 0, 0, 0, flags)
+            entry = self._layer_windows.get(hwnd)  # may be restored concurrently on exit
+            if entry is not None and self.user32.IsWindow(hwnd):
+                # Source windows stay in the normal band, below the always-on-top
+                # overlay. Promoting them to topmost put the real input window
+                # above the composition, so switching input changed what was
+                # visible and the layer swap appeared to do nothing.
+                originally_topmost = bool(entry[1] & self.WS_EX_TOPMOST)
+                if originally_topmost:
+                    raised_topmost = True
+                elif int(self.user32.GetWindowLongPtrW(hwnd, self.GWL_EXSTYLE)) & self.WS_EX_TOPMOST:
+                    self.user32.SetWindowPos(hwnd, self.HWND_NOTOPMOST, 0, 0, 0, 0, flags)
                 self.user32.SetWindowPos(hwnd, self.HWND_TOP, 0, 0, 0, 0, flags)
+        if raised_topmost:
+            self._raise_overlay_windows()
+
+    def _raise_overlay_windows(self) -> None:
+        """Put MultiMini's own always-on-top windows back above always-on-top sources.
+
+        Only the overlay (even while briefly hidden for a click replay) and windows
+        that are already topmost (the exit control) are raised, so dialogs and the
+        gallery never become always-on-top.
+        """
+        current_pid = self._app_pid or os.getppid()
+        overlay = int(self._overlay_hwnd or 0)
+        callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        found: list[tuple[int, int]] = []
+
+        def visit(hwnd: int, _lparam: int) -> bool:
+            hwnd = int(hwnd or 0)
+            if not hwnd or hwnd == overlay:
+                return True
+            process_id = wintypes.DWORD()
+            self.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(process_id))
+            if (process_id.value == current_pid and self.user32.IsWindowVisible(hwnd)
+                    and int(self.user32.GetWindowLongPtrW(hwnd, self.GWL_EXSTYLE)) & self.WS_EX_TOPMOST):
+                rect = _Rect()
+                if self.user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+                    found.append((max(0, rect.right - rect.left) * max(0, rect.bottom - rect.top), hwnd))
+            return True
+
+        callback = callback_type(visit)
+        self.user32.EnumWindows(callback, 0)
+        flags = self.SWP_NOMOVE | self.SWP_NOSIZE | self.SWP_NOACTIVATE
+        # Overlay first, then the rest largest-first, so the small exit control ends on top.
+        ordered = ([overlay] if overlay and self.user32.IsWindow(overlay) else []) + [hwnd for _area, hwnd in sorted(found, reverse=True)]
+        for hwnd in ordered:
+            self.user32.SetWindowPos(hwnd, self.HWND_TOPMOST, 0, 0, 0, 0, flags)
 
     def _emit_layer_swap(self) -> None:
         with self._layer_swap_lock:
@@ -528,12 +666,16 @@ class WindowsInputBridge:
             was_down = down
 
     def _restore_layer_windows(self) -> None:
+        # Stop pending re-placements before windows go back to where the user had them.
+        self._layer_layout_active = False
         for hwnd in list(self._layer_windows):
             self._restore_layer_window(hwnd)
+        self._layer_targets.clear()
         self._layer_order = []
         self._layer_layout_active = False
 
     def _restore_layer_window(self, hwnd: int) -> None:
+        self._layer_targets.pop(hwnd, None)
         rect, style, color, alpha, flags = self._layer_windows.pop(hwnd)
         try:
             if not self.user32.IsWindow(hwnd):
@@ -542,21 +684,103 @@ class WindowsInputBridge:
                 self.user32.SetLayeredWindowAttributes(hwnd, color, alpha, flags)
             self.user32.SetWindowLongPtrW(hwnd, self.GWL_EXSTYLE, style)
             x, y, width, height = rect
-            self.user32.SetWindowPos(hwnd, self.HWND_TOPMOST if style & self.WS_EX_TOPMOST else self.HWND_NOTOPMOST,
-                x, y, width, height, self.SWP_NOACTIVATE | self.SWP_FRAMECHANGED)
+            insert_after = self.HWND_TOPMOST if style & self.WS_EX_TOPMOST else self.HWND_NOTOPMOST
+            if self._restore_placement(hwnd):
+                self.user32.SetWindowPos(hwnd, insert_after, 0, 0, 0, 0,
+                    self.SWP_NOMOVE | self.SWP_NOSIZE | self.SWP_NOACTIVATE | self.SWP_FRAMECHANGED)
+            else:
+                self.user32.SetWindowPos(hwnd, insert_after,
+                    x, y, width, height, self.SWP_NOACTIVATE | self.SWP_FRAMECHANGED)
         except OSError:
             pass
+
+    # A minimized window's rectangle is the off-screen (-32000) icon, and restoring a
+    # window that was maximized before it was minimized maximizes it again. Saving that
+    # rectangle and moving the window back to it on exit left apps maximized but parked
+    # off-screen at a tiny size. Save and restore the full placement instead.
+    def _save_placement(self, hwnd: int) -> None:
+        saved = self.__dict__.setdefault("_saved_placements", {})
+        if hwnd in saved:
+            return  # keep the placement from before the first move
+        try:
+            placement = _WindowPlacement()
+            placement.length = ctypes.sizeof(_WindowPlacement)
+            if self.user32.GetWindowPlacement(hwnd, ctypes.byref(placement)):
+                saved[hwnd] = placement
+        except (AttributeError, OSError, ctypes.ArgumentError):
+            pass
+
+    def _restore_placement(self, hwnd: int) -> bool:
+        placement = self.__dict__.get("_saved_placements", {}).pop(hwnd, None)
+        if placement is None:
+            return False
+        try:
+            if placement.showCmd in (2, 6, 7):  # minimized: restore without activating
+                placement.showCmd = 7  # SW_SHOWMINNOACTIVE
+            elif placement.showCmd in (1, 4, 5, 8, 9, 10):  # normal
+                placement.showCmd = 4  # SW_SHOWNOACTIVATE
+            return bool(self.user32.SetWindowPlacement(hwnd, ctypes.byref(placement)))
+        except (AttributeError, OSError, ctypes.ArgumentError):
+            return False
+
+    def _make_normal(self, hwnd: int, x: int, y: int, width: int = 0, height: int = 0) -> None:
+        """Get a window into a state where it can be placed at (x, y, width, height).
+
+        A minimized window returns to the state it had before it was minimized. A
+        maximized window that already fills its box stays maximized; otherwise it is
+        un-maximized straight into the box (see below). width/height of 0 (keep_size)
+        only un-minimizes. The caller then sets the exact position with SetWindowPos.
+        """
+        if self.user32.IsIconic(hwnd):
+            self.user32.ShowWindow(hwnd, self.SW_RESTORE)
+        if not width or not height:
+            return  # keep_size: the window keeps its own size and state
+        try:
+            zoomed = bool(self.user32.IsZoomed(hwnd))
+        except (AttributeError, OSError):
+            zoomed = False
+        if not zoomed or self._visible_frame_matches(hwnd, x, y, width, height):
+            return  # a maximized window that already fills its box stays maximized
+        # Windows ignores SetWindowPos on a maximized window, so it must leave the
+        # maximized state. Do it with the target as its normal bounds in one step:
+        # ShowWindow(SW_RESTORE) would use the old normal size, which Chromium apps
+        # then kept (a maximized source showed up at its smaller normal size).
+        try:
+            placement = _WindowPlacement()
+            placement.length = ctypes.sizeof(_WindowPlacement)
+            if self.user32.GetWindowPlacement(hwnd, ctypes.byref(placement)):
+                # Workspace coordinates; the SetWindowPos that follows makes it exact.
+                placement.rcNormalPosition = _Rect(x, y, x + width, y + height)
+                placement.flags = 0
+                placement.showCmd = 4  # SW_SHOWNOACTIVATE: normal state
+                self.user32.SetWindowPlacement(hwnd, ctypes.byref(placement))
+        except (AttributeError, OSError, ctypes.ArgumentError):
+            pass
+
+    def _visible_frame_matches(self, hwnd: int, x: int, y: int, width: int, height: int) -> bool:
+        current = _Rect()
+        if not self.user32.GetWindowRect(hwnd, ctypes.byref(current)):
+            return False
+        left, top, right, bottom = self._frame_margins(hwnd)
+        return (abs(current.left + left - x) <= 2 and abs(current.top + top - y) <= 2
+                and abs(current.right - right - (current.left + left) - width) <= 2
+                and abs(current.bottom - bottom - (current.top + top) - height) <= 2)
 
     def _align_target_window(self, hwnd: int, rect: tuple[int, int, int, int], keep_size: bool = False) -> None:
         x, y, width, height = rect
         if width <= 0 or height <= 0:
             self.emit({"event": "error", "message": "Window input needs visible preview bounds"})
             return
+        self._save_placement(hwnd)
+        # Un-minimize first, so keep_size reads the real size, not the minimized icon.
+        self._make_normal(hwnd, x, y, 0 if keep_size else width, 0 if keep_size else height)
+        left, top, right, bottom = self._frame_margins(hwnd)
         if keep_size:
             # Size not known to the UI yet: move into place, keep the window's own size.
             current = _Rect()
             if self.user32.GetWindowRect(hwnd, ctypes.byref(current)):
-                width, height = current.right - current.left, current.bottom - current.top
+                width = current.right - current.left - left - right
+                height = current.bottom - current.top - top - bottom
                 self._mouse_target_rect = (x, y, width, height)
         if width <= 0 or height <= 0:
             self.emit({"event": "error", "message": "Window input needs visible preview bounds"})
@@ -567,10 +791,10 @@ class WindowsInputBridge:
         original = (old.left, old.top, old.right - old.left, old.bottom - old.top)
         if self._aligned_window is not None and self._aligned_window[0] == hwnd:
             original = self._aligned_window[1]  # keep the user's position from before the first move
-        if self.user32.IsIconic(hwnd):
-            self.user32.ShowWindow(hwnd, self.SW_RESTORE)
         self._aligned_window = (hwnd, original)
-        if not self.user32.SetWindowPos(hwnd, None, x, y, width, height, self.SWP_NOZORDER):
+        # The visible frame (what is captured and drawn) lands exactly on the preview box.
+        if not self.user32.SetWindowPos(hwnd, None, x - left, y - top, width + left + right,
+                                        height + top + bottom, self.SWP_NOZORDER):
             self._aligned_window = None
             self.emit({"event": "error", "message": "Could not align selected window for mouse input"})
             return
@@ -583,7 +807,7 @@ class WindowsInputBridge:
         if aligned is None:
             return
         hwnd, (x, y, width, height) = aligned
-        if self.user32.IsWindow(hwnd):
+        if self.user32.IsWindow(hwnd) and not self._restore_placement(hwnd):
             self.user32.SetWindowPos(hwnd, None, x, y, width, height, self.SWP_NOZORDER | self.SWP_NOACTIVATE)
 
     def _forward_mouse(self, message: int, data: _MouseHookData) -> bool:

@@ -677,11 +677,54 @@ public final class MainWindow extends JFrame {
         }
         // Before the first frame (or DWM size) arrives the preview only has a 16:9
         // placeholder, which used to resize the real app window to fill the screen.
-        boolean sizeUnknown = source.usesWindowTarget() && source.liveFrame == null && source.nativeSourceWidth <= 0 && source.inputReferenceWidth <= 0;
+        boolean sizeUnknown = source.usesWindowTarget() && !layoutSizeKnown(source);
         targetSizePending = multitask && sizeUnknown ? source : null;
         backend.setInputTarget(target, source.nativeWindowHandle, mapped.x, mapped.y, mapped.width, mapped.height,
             excluded.x, excluded.y, excluded.width, excluded.height, desktopInput,source.captureFramePath,sizeUnknown);
         multitaskInputLabel.setText("Input target: " + source.name); updateControlIndicator(); preview.repaint();
+    }
+    /**
+     * After multitask mode, the frame each source showed when it ended (still the resized
+     * window). The source keeps its entry size until a different frame arrives.
+     */
+    private final Map<Source, BufferedImage> staleFrames = new java.util.IdentityHashMap<>();
+    /** Records the size a source is laid out from during multitask mode (0 when not known yet). */
+    private void setInputReference(Source source) {
+        // Re-entering before the restored frame arrived: the live frame is still the resized one.
+        if (source.inputReferenceWidth > 0 && staleFrames.containsKey(source)) return;
+        // A minimized window's capture is only its title-bar stub (about 160x28); laying
+        // the real window out at that size made it tiny. Treat such frames as size unknown.
+        boolean usable = source.liveFrame != null && (!source.usesWindowTarget()
+            || (source.liveFrame.getWidth() >= 200 && source.liveFrame.getHeight() >= 100));
+        source.inputReferenceWidth = usable ? source.liveFrame.getWidth() : 0;
+        source.inputReferenceHeight = usable ? source.liveFrame.getHeight() : 0;
+    }
+    /** Whether multitask mode knows the size a window source should be laid out at. */
+    private boolean layoutSizeKnown(Source source) {
+        if (app.multimin.backend.PlatformSupport.isPortable())
+            return source.liveFrame != null || source.nativeSourceWidth > 0 || source.inputReferenceWidth > 0;
+        // Windows: only the locked reference counts (set from a usable frame or DWM size).
+        // A live frame or DWM size can be a minimized stub.
+        return source.inputReferenceWidth > 0;
+    }
+    /** After multitask mode, drop each held size once the source has a frame captured after the exit. */
+    private void releaseInputReferences() {
+        if (multitask || staleFrames.isEmpty()) return;
+        boolean changed = false;
+        for (var iterator = staleFrames.entrySet().iterator(); iterator.hasNext(); ) {
+            var entry = iterator.next();
+            Source source = entry.getKey();
+            if (views.stream().noneMatch(view -> view.sources.contains(source))) { iterator.remove(); continue; }
+            BufferedImage frame = source.liveFrame;
+            // Frame buffers are reused, so compare sizes rather than identity.
+            boolean fresh = frame == null || source.inputReferenceWidth <= 0
+                || (frame.getWidth() == source.inputReferenceWidth && frame.getHeight() == source.inputReferenceHeight)
+                || frame.getWidth() != entry.getValue().getWidth() || frame.getHeight() != entry.getValue().getHeight();
+            if (!fresh) continue;
+            source.inputReferenceWidth = 0; source.inputReferenceHeight = 0;
+            iterator.remove(); changed = true;
+        }
+        if (changed) preview.repaint();
     }
     /** Input target sent before its size was known; re-sent once a frame arrives. */
     private Source targetSizePending;
@@ -705,7 +748,7 @@ public final class MainWindow extends JFrame {
             try { bounds = preview.sourceBoundsOnScreen(i); }
             catch (IllegalComponentStateException error) { continue; }
             if (bounds.width <= 0 || bounds.height <= 0) continue;
-            boolean keepSize = source.liveFrame == null && source.nativeSourceWidth <= 0 && source.inputReferenceWidth <= 0;
+            boolean keepSize = !layoutSizeKnown(source);
             if (keepSize) layerSizePending.add(source);
             if (items.length() > 0) items.append(',');
             items.append("{\"hwnd\":").append(source.nativeWindowHandle)
@@ -1669,14 +1712,22 @@ public final class MainWindow extends JFrame {
                 }
             }
         }
-        if (app.multimin.backend.PlatformSupport.isPortable()) {
-            for(View view:views)for(int i=0;i<view.sources.size();i++){
-                Source source=view.sources.get(i);
-                source.inputReferenceWidth=enabled && source.liveFrame!=null?source.liveFrame.getWidth():0;
-                source.inputReferenceHeight=enabled && source.liveFrame!=null?source.liveFrame.getHeight():0;
-            }
+        if (multitask == enabled) return;
+        // Multitask mode moves and resizes the real windows to match their preview
+        // bounds, which changes the captured frame size. Lay sources out from the
+        // size they had on entry; using the live size fed each resize back into the
+        // next layout, so every layer swap rescaled the windows again.
+        // Windows are restored on exit, but the last frame is still the multitask
+        // size until the capture catches up; keep the reference until it does.
+        boolean holdAfterExit = !enabled && !app.multimin.backend.PlatformSupport.isPortable();
+        for(View view:views)for(int i=0;i<view.sources.size();i++){
+            Source source=view.sources.get(i);
+            if (enabled) setInputReference(source);
+            else if (holdAfterExit && source.inputReferenceWidth > 0 && source.liveFrame != null) staleFrames.put(source, source.liveFrame);
+            else { source.inputReferenceWidth=0; source.inputReferenceHeight=0; }
         }
-        if (multitask == enabled) return; multitask = enabled; GraphicsDevice device = getGraphicsConfiguration().getDevice();
+        if (enabled) staleFrames.clear();
+        multitask = enabled; GraphicsDevice device = getGraphicsConfiguration().getDevice();
         preview.setLocked(enabled);
         if (enabled) {
             refreshDisplayCaptureActivity();
@@ -1799,6 +1850,10 @@ public final class MainWindow extends JFrame {
     }
 
     private void refreshWindowFrames() {
+        releaseInputReferences();
+        // Native (DWM) sources get their size from the compositor, not from frames.
+        if (multitask && !layerSizePending.isEmpty() && layerSizePending.stream().anyMatch(this::layoutSizeKnown))
+            refreshNativeLayerLayout();
         updateLinuxDirectPresentation();
         if(multitask && app.multimin.backend.PlatformSupport.isPortable() && System.nanoTime()-lastInputCheck>250_000_000L) {
             lastInputCheck=System.nanoTime();backend.send("{\"command\":\"linux_check_input\"}");
@@ -1881,6 +1936,7 @@ public final class MainWindow extends JFrame {
                         }
                         BufferedImage previous = source.liveFrame;
                         source.liveFrame = frame.image;
+                        if (multitask && source.inputReferenceWidth <= 0 && !app.multimin.backend.PlatformSupport.isPortable()) setInputReference(source);
                         changedSources.add(source); previousFrames.add(previous);
                         if (source.kind == Source.Kind.DISPLAY && frame.backend.contains("memory")) source.nativeDisplayFrames = true;
                         source.standbyFrame = frame.backend.contains("memory") ? previous : null;
@@ -1899,13 +1955,13 @@ public final class MainWindow extends JFrame {
                         if (changedSources.isEmpty()) preview.repaint();
                     }
                     Source pending = targetSizePending;
-                    if (pending != null && multitask && (pending.liveFrame != null || pending.nativeSourceWidth > 0)) {
+                    if (pending != null && multitask && layoutSizeKnown(pending)) {
                         int index = activeView.sources.indexOf(pending);
                         targetSizePending = null;
                         if (index == activeView.controlSource) setControlTarget(index);
                     }
                     if (multitask && !layerSizePending.isEmpty()
-                        && layerSizePending.stream().anyMatch(s -> s.liveFrame != null || s.nativeSourceWidth > 0))
+                        && layerSizePending.stream().anyMatch(this::layoutSizeKnown))
                         refreshNativeLayerLayout();
                 } finally {
                     windowFrameScanQueued.set(false);
