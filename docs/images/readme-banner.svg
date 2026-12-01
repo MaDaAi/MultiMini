@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 320" width="1000" height="320" role="img" aria-labelledby="mm-banner-title">
+  <title id="mm-banner-title">MultiMini - Many windows. One screen.</title>
+  <defs>
+    <linearGradient id="mm-card" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#151d36"/>
+      <stop offset="1" stop-color="#101a2c"/>
+    </linearGradient>
+    <linearGradient id="mm-tagline" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#29abe2"/>
+      <stop offset="1" stop-color="#7b8cff"/>
+    </linearGradient>
+    <!-- Logo (same artwork as app/src/main/resources/app/multimin/multimin-logo.svg) -->
+    <linearGradient id="mm-l1" x1="0" y1="-2.77083" x2="514.76334" y2="509.22171" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#151d36"/>
+      <stop offset="1" stop-color="#13253a"/>
+    </linearGradient>
+    <filter id="mm-lf" filterUnits="userSpaceOnUse" x="-48.14346" y="-22.42188" width="608.28692" height="558.34375" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="18"/><feOffset dx="0" dy="20" result="shadow"/><feFlood flood-color="#040811" flood-opacity="0.54"/><feComposite in2="shadow" operator="in" result="paint"/><feMerge><feMergeNode in="paint"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <linearGradient id="mm-l2" x1="64.64886" y1="185.01797" x2="321.35678" y2="542.46651" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1d2e4a"/>
+      <stop offset="1" stop-color="#12182b"/>
+    </linearGradient>
+    <linearGradient id="mm-ocean" x1="108.06304" y1="351.68025" x2="281.22785" y2="351.68025" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#29abe2"/>
+      <stop offset="1" stop-color="#2e3192"/>
+    </linearGradient>
+    <linearGradient id="mm-l3" x1="239.08017" y1="299.22917" x2="342.74683" y2="402.89583" gradientUnits="userSpaceOnUse">
+      <stop offset="0.5975" stop-color="#ce0842"/>
+      <stop offset="1" stop-color="#4f0088"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="0" y="0" width="1000" height="320" rx="40" fill="url(#mm-card)"/>
+  <rect x="0.75" y="0.75" width="998.5" height="318.5" rx="39.5" fill="none" stroke="#29abe2" stroke-opacity="0.18" stroke-width="1.5"/>
+
+  <svg x="40" y="40" width="240" height="240" viewBox="0 -3 512 515">
+    <path d="M117.5082 -2.77083 L394.4918 -2.77083 C459.38979 -2.77083 512 50.12409 512 115.37329 L512 393.85587 C512 459.10508 459.38979 512 394.4918 512 L117.5082 512 C52.61021 512 0 459.10508 0 393.85587 L0 115.37329 C0 50.12409 52.61021 -2.77083 117.5082 -2.77083 Z" fill="url(#mm-l1)"/>
+    <g filter="url(#mm-lf)">
+      <path d="M70.13563 56.07812 L358.19111 56.07812 C380.16051 56.07812 397.9702 72.98844 397.9702 93.84838 L397.9702 328.28446 C397.9702 349.1444 380.16051 366.05471 358.19111 366.05471 L70.13563 366.05471 C48.16625 366.05471 30.35654 349.1444 30.35654 328.28446 L30.35654 93.84838 C30.35654 72.98844 48.16625 56.07812 70.13563 56.07812 Z" fill="#263758" stroke="#647ba2" stroke-width="5"/>
+      <line x1="33.09993" y1="127.71137" x2="395.22682" y2="127.71137" stroke="#657ca8" stroke-width="5" opacity="0.55"/>
+      <ellipse cx="74.25071" cy="95.1508" rx="9.60185" ry="9.11696" fill="#81a4d0" opacity="0.9"/>
+      <ellipse cx="108.54303" cy="95.1508" rx="9.60185" ry="9.11696" fill="#81a4d0" opacity="0.45"/>
+      <path d="M145.57873 114.68714 L441.86437 114.68714 C463.83377 114.68714 481.64346 131.59747 481.64346 152.4574 L481.64346 380.38136 C481.64346 401.24131 463.83377 418.15162 441.86437 418.15162 L145.57873 418.15162 C123.60936 418.15162 105.79964 401.24131 105.79964 380.38136 L105.79964 152.4574 C105.79964 131.59747 123.60936 114.68714 145.57873 114.68714 Z" fill="#263452" stroke="#7a8cb6" stroke-width="5"/>
+      <line x1="108.54303" y1="182.41312" x2="478.90007" y2="182.41312" stroke="#8395c2" stroke-width="5" opacity="0.58"/>
+      <ellipse cx="146.95043" cy="149.85255" rx="9.60185" ry="9.11696" fill="#9aadd0" opacity="0.9"/>
+      <ellipse cx="181.24274" cy="149.85255" rx="9.60185" ry="9.11696" fill="#9aadd0" opacity="0.5"/>
+      <path d="M103.05626 185.01797 L403.45697 185.01797 C424.66877 185.01797 441.86437 201.34517 441.86437 221.4858 L441.86437 419.45404 C441.86437 439.59465 424.66877 455.92188 403.45697 455.92188 L103.05626 455.92188 C81.84444 455.92188 64.64886 439.59465 64.64886 419.45404 L64.64886 221.4858 C64.64886 201.34517 81.84444 185.01797 103.05626 185.01797 Z" fill="url(#mm-l2)" stroke="#29abe2" stroke-width="8"/>
+      <ellipse cx="111.28641" cy="225.39307" rx="9.60185" ry="9.11696" fill="#48dde8"/>
+      <ellipse cx="145.57873" cy="225.39307" rx="9.60185" ry="9.11696" fill="#9e005d"/>
+    </g>
+    <path d="M125.37952 429.58419 C125.37952 455.04438 125.37952 274.33687 125.37952 274.33687 C125.37952 271.65285 128.33175 270.30868 130.05836 272.20658 L192.70741 341.07056 C193.77775 342.24709 195.51313 342.24709 196.58348 341.07056 L259.23253 272.20658 C260.95914 270.30868 263.91137 271.65285 263.91137 274.33687 C263.91137 274.33687 263.91137 452.16039 263.91137 429.58419" fill="none" stroke="url(#mm-ocean)" stroke-width="30" stroke-miterlimit="10"/>
+    <path d="M272.92359 435.32505 C272.92359 452.34841 272.92359 331.52254 272.92359 331.52254 C272.92359 329.72793 274.68239 328.82919 275.71103 330.09817 L313.03437 376.14247 C313.67203 376.92913 314.70589 376.92913 315.34355 376.14247 L352.6669 330.09817 C353.69553 328.82919 355.45433 329.72793 355.45433 331.52254 C355.45433 331.52254 355.45433 450.4201 355.45433 435.32505" fill="none" stroke="url(#mm-l3)" stroke-width="22" stroke-miterlimit="10"/>
+    <line x1="68.34715" y1="248.25487" x2="438.7042" y2="248.25487" stroke="#29abe2" stroke-width="5" opacity="0.58"/>
+  </svg>
+
+  <rect x="40.5" y="40.5" width="239" height="239" rx="55" fill="none" stroke="#8fb4e6" stroke-opacity="0.22" stroke-width="1.5"/>
+
+  <text x="320" y="170" fill="#f4f7fc" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="104" font-weight="700" letter-spacing="-1">MultiMini</text>
+  <text x="324" y="228" fill="url(#mm-tagline)" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="38" font-weight="500">Many windows. One screen.</text>
+</svg>

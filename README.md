@@ -1,3 +1,15 @@
+<p align="center">
+  <img src="docs/images/readme-banner.svg" alt="MultiMini - Many windows. One screen." width="560">
+</p>
+
+<p align="center">
+  <a href="https://github.com/MaDaAi/MultiMini/releases/latest"><img src="https://img.shields.io/github/v/release/MaDaAi/MultiMini?label=release&color=29abe2" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2e3192" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/Java-25-e76f00" alt="Java 25">
+  <img src="https://img.shields.io/badge/Python-3.14-3776ab" alt="Python 3.14">
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078d4" alt="Platform: Windows 10/11">
+</p>
+
 # MultiMini
 
 A Windows desktop multitasking utility that combines windows, games, displays, and images into configurable layers. Arrange sources, adjust visibility, and switch which source receives your input.

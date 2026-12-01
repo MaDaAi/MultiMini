@@ -42,6 +42,8 @@ public final class GithubUpdater {
      */
     static final String RELEASES_API="https://api.github.com/repos/MaDaAi/MultiMini/releases/latest";
     static String platformAssetPattern(){
+        // Windows installs update through updater.ps1; this pattern is used there only by --check-updates.
+        if(app.multimin.backend.PlatformSupport.isWindows())return "MultiMini-([0-9]+(?:\\.[0-9]+){0,3})-Windows-x64\\.zip";
         return app.multimin.backend.PlatformSupport.isMac()
             ? "MultiMini-([0-9]+(?:\\.[0-9]+){0,3})-macOS-[A-Za-z0-9_]+\\.dmg"
             : "MultiMini-([0-9]+(?:\\.[0-9]+){0,3})-Linux-x86_64\\.flatpak";
@@ -127,20 +129,32 @@ public final class GithubUpdater {
             }
         }.execute();
     }
-    /** GitHub's latest release for this OS, or null when it has none. HTTP/2 failures are retried as HTTP/1.1. */
+    /**
+     * GitHub's latest release for this OS, or null when it has none. Uses HttpURLConnection
+     * (java.base): the bundled Windows runtime has no java.net.http module, so HttpClient made
+     * every Windows update check fail with NoClassDefFoundError. One retry covers a dropped connection.
+     */
     static PortableRelease fetchLatest()throws Exception{
         IOException last=null;
-        for(var version:new java.net.http.HttpClient.Version[]{java.net.http.HttpClient.Version.HTTP_2,java.net.http.HttpClient.Version.HTTP_1_1}){
+        for(int attempt=0;attempt<2;attempt++){
+            java.net.HttpURLConnection connection=null;
             try{
-                var client=java.net.http.HttpClient.newBuilder().version(version).connectTimeout(java.time.Duration.ofSeconds(8)).followRedirects(java.net.http.HttpClient.Redirect.NORMAL).build();
-                var request=java.net.http.HttpRequest.newBuilder(java.net.URI.create(RELEASES_API)).timeout(java.time.Duration.ofSeconds(15))
-                    .header("Accept","application/vnd.github+json").header("User-Agent","MultiMini-update-check").GET().build();
-                var response=client.send(request,java.net.http.HttpResponse.BodyHandlers.ofString());
-                if(response.statusCode()==404)return null;
-                if(response.statusCode()==403||response.statusCode()==429)throw new IOException("GitHub is limiting update checks from this network for now; try again in an hour");
-                if(response.statusCode()!=200)throw new IOException("GitHub answered "+response.statusCode());
-                return parseLatest(response.body(),platformAssetPattern());
-            }catch(IOException error){last=error;}
+                connection=(java.net.HttpURLConnection)java.net.URI.create(RELEASES_API).toURL().openConnection();
+                connection.setConnectTimeout(8_000);connection.setReadTimeout(15_000);
+                connection.setInstanceFollowRedirects(true);
+                connection.setRequestProperty("Accept","application/vnd.github+json");
+                connection.setRequestProperty("User-Agent","MultiMini-update-check");
+                int status=connection.getResponseCode();
+                if(status==404)return null;
+                if(status==403||status==429)throw new IOException("GitHub is limiting update checks from this network for now; try again in an hour");
+                if(status!=200)throw new IOException("GitHub answered "+status);
+                String body;
+                try(var in=connection.getInputStream()){body=new String(in.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);}
+                return parseLatest(body,platformAssetPattern());
+            }catch(IOException error){
+                last=error;
+                if(error.getMessage()!=null&&error.getMessage().startsWith("GitHub "))throw error; // an answer, not a network failure
+            }finally{if(connection!=null)connection.disconnect();}
         }
         throw last;
     }
@@ -210,7 +224,8 @@ public final class GithubUpdater {
         while((root instanceof java.util.concurrent.ExecutionException||root.getMessage()==null||root.getMessage().isBlank())&&root.getCause()!=null&&root.getCause()!=root)root=root.getCause();
         String text=root.getMessage();
         if(text==null||text.isBlank()){
-            if(root instanceof java.net.http.HttpTimeoutException)return "the connection timed out";
+            // By name: the Windows runtime has no java.net.http module, so referencing its classes fails there.
+            if(root instanceof java.net.SocketTimeoutException||root.getClass().getName().equals("java.net.http.HttpTimeoutException"))return "the connection timed out";
             if(root instanceof java.net.ConnectException)return "could not connect to GitHub";
             if(root instanceof java.net.UnknownHostException)return "GitHub's address could not be resolved";
             return root.getClass().getSimpleName();

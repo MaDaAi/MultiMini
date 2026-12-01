@@ -50,6 +50,8 @@ try {
 $name = "MultiMini-$Version-Windows-x64"
 $output = Join-Path $work $name
 Copy-Item -LiteralPath $baseline -Destination $output -Recurse
+# The reused launcher carries the baseline's icon; embed the current one.
+& "$PSScriptRoot\set-exe-icon.ps1" -Exe (Join-Path $output 'MultiMini.exe') -Icon 'installer\assets\multimini.ico' | Out-Null
 Copy-Item 'build\internal\MultiMini-Release.jar' (Join-Path $output 'app\MultiMini.jar') -Force
 Copy-Item README.md,LICENSE,TERMS.md,EULA.md,PRIVACY.md,COOKIE_POLICY.md,REFUND_POLICY.md,HELP.md,THIRD_PARTY_NOTICES.md (Join-Path $output 'app') -Force
 $backend = Join-Path $output 'app\python\multimin_backend'
