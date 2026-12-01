@@ -1,4 +1,5 @@
 import ctypes
+import sys
 import unittest
 
 from multimin_backend.windows_input import _Rect, _WindowPlacement, WindowsInputBridge
@@ -264,6 +265,8 @@ class PlacementBookkeepingTests(unittest.TestCase):
         self.assertEqual(user32.states[77].normal, original)
         self.assertFalse(instance._restore_placement(77), "placement is consumed by the first restore")
 
+    # ctypes.wintypes.LONG is 8 bytes on Linux/macOS; the struct is only used on Windows.
+    @unittest.skipUnless(sys.platform == "win32", "WINDOWPLACEMENT layout is Windows-only")
     def test_placement_struct_is_sized_for_the_api(self):
         self.assertEqual(ctypes.sizeof(_WindowPlacement), 44)
 
