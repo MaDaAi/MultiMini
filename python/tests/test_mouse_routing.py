@@ -242,7 +242,7 @@ class MouseRoutingTests(unittest.TestCase):
         instance = bridge(hwnd=77)
         instance._layer_layout_active = True
         instance._layer_order = [88, 77]
-        instance._layer_windows = {77: (), 88: ()}
+        instance._layer_windows = {77: ((0, 0, 100, 100), 0, 0, 255, 0), 88: ((0, 0, 100, 100), 0, 0, 255, 0)}
         instance.user32.z_stack = [88, 77]
         visible = {99: True}
         clicks = []

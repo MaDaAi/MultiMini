@@ -66,6 +66,9 @@ final class WindowSurfaceCompositor implements AutoCloseable {
                 int width=(int)(size>>>32),height=(int)size;
                 if(width<=0 || height<=0){fail();return;}
                 source.nativeSourceWidth=width;source.nativeSourceHeight=height;
+                // First known size for this multitask session; later sizes follow the layout itself.
+                // A minimized window reports only its title-bar stub; that is not a usable size.
+                if(source.inputReferenceWidth<=0 && width>=200 && height>=100){source.inputReferenceWidth=width;source.inputReferenceHeight=height;}
                 Rectangle dest=bounds.apply(view.sources.indexOf(source));dest.translate(location.x,location.y);
                 dest=PreviewPanel.toPhysicalScreenBounds(dest,panel.getGraphicsConfiguration());
                 Rectangle clip=dest.intersection(viewport);

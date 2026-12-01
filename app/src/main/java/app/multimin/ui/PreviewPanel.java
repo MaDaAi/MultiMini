@@ -158,8 +158,9 @@ public final class PreviewPanel extends JPanel {
     public void onSourceChanged(Runnable listener) { changeListener = listener == null ? () -> {} : listener; }
 
     private Rectangle boundsFor(Source source) {
-        int sourceWidth=locked && source.inputReferenceWidth>0?source.inputReferenceWidth:source.nativeSourceWidth>0?source.nativeSourceWidth:source.liveFrame==null?0:source.liveFrame.getWidth();
-        int sourceHeight=locked && source.inputReferenceHeight>0?source.inputReferenceHeight:source.nativeSourceHeight>0?source.nativeSourceHeight:source.liveFrame==null?0:source.liveFrame.getHeight();
+        // The reference size is only set during multitask mode and briefly after it.
+        int sourceWidth=source.inputReferenceWidth>0?source.inputReferenceWidth:source.nativeSourceWidth>0?source.nativeSourceWidth:source.liveFrame==null?0:source.liveFrame.getWidth();
+        int sourceHeight=source.inputReferenceHeight>0?source.inputReferenceHeight:source.nativeSourceHeight>0?source.nativeSourceHeight:source.liveFrame==null?0:source.liveFrame.getHeight();
         double aspect = sourceHeight==0 ? 16.0/9.0 : (double)sourceWidth/sourceHeight;
         int fitWidth = canvas.width, fitHeight = canvas.height;
         if ((source.kind == Source.Kind.WINDOW || source.kind == Source.Kind.GAME) && sourceWidth>0 && sourceHeight>0) {
@@ -479,6 +480,13 @@ public final class PreviewPanel extends JPanel {
             var physical = transform.createTransformedShape(bounds).getBounds2D();
             int px = (int)Math.round(physical.getX()), py = (int)Math.round(physical.getY());
             int pw = Math.max(1, (int)Math.round(physical.getWidth())), ph = Math.max(1, (int)Math.round(physical.getHeight()));
+            // In multitask mode a window source's frame is sized to its box; display scaling
+            // can still leave a pixel or two of rounding. Draw those frames 1:1 rather than
+            // resampling them by a tiny fraction, which visibly blurs text.
+            if (locked && Math.abs(pw - source.liveFrame.getWidth()) <= 2 && Math.abs(ph - source.liveFrame.getHeight()) <= 2
+                && (source.kind == Source.Kind.WINDOW || source.kind == Source.Kind.GAME)) {
+                pw = source.liveFrame.getWidth(); ph = source.liveFrame.getHeight();
+            }
             boolean nativePixels = pw == source.liveFrame.getWidth() && ph == source.liveFrame.getHeight();
             if (transform.getShearX() == 0 && transform.getShearY() == 0) {
                 pixels.setTransform(new java.awt.geom.AffineTransform());
