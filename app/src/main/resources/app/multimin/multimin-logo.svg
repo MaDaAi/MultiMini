@@ -1,27 +1,45 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 800">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512">
   <defs>
-    <style>
-      .cls-1{fill:#1a1a1a}
-      .cls-2{fill:#005150}
-      .cls-3{fill:#00928e}
-      .cls-4{fill:#a11740}
-      .cls-5{fill:#1a1a1a;stroke:#1a1a1a;stroke-miterlimit:10}
-    </style>
+    <linearGradient id="linear-gradient-1" x1="0" y1="-2.77083" x2="514.76334" y2="509.22171" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#151d36"/>
+      <stop offset="1" stop-color="#13253a"/>
+    </linearGradient>
+    <filter id="filter-1" filterUnits="userSpaceOnUse" x="-48.14346" y="-22.42188" width="608.28692" height="558.34375" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="18"/><feOffset dx="0" dy="20" result="shadow"/><feFlood flood-color="#040811" flood-opacity="0.54"/><feComposite in2="shadow" operator="in" result="paint"/><feMerge><feMergeNode in="paint"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <linearGradient id="linear-gradient-2" x1="64.64886" y1="185.01797" x2="321.35678" y2="542.46651" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1d2e4a"/>
+      <stop offset="1" stop-color="#12182b"/>
+    </linearGradient>
+    <linearGradient id="Ocean" x1="108.06304" y1="351.68025" x2="281.22785" y2="351.68025" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#29abe2"/>
+      <stop offset="1" stop-color="#2e3192"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-3" x1="239.08017" y1="299.22917" x2="342.74683" y2="402.89583" gradientUnits="userSpaceOnUse">
+      <stop offset="0.5975" stop-color="#ce0842"/>
+      <stop offset="1" stop-color="#4f0088"/>
+    </linearGradient>
   </defs>
-  <title>logo</title>
-  <g id="Layer_2" data-name="Layer 2">
-    <path d="M0 0 L800 0 L800 800 L0 800 Z" class="cls-1"/>
-    <path d="M543.307 532.323" class="cls-2"/>
-  </g>
+  <title>Artboard 1</title>
   <g id="Layer_1" data-name="Layer 1">
-    <path d="M126.057 658.396 L126.057 72.247 L275.502 72.247 L409.886 425.443 L508.358 72.247 L653.169 72.247 L653.169 515.404 L653.169 658.396 Z" class="cls-3"/>
-    <path d="M587.813 653.092 L518.194 580.199 L518.194 843.505 L653.169 843.505 L653.169 580.199 Z" class="cls-1"/>
-    <path d="M587.813 666.25 L518.194 622.194 L518.194 781.335 L653.169 781.335 L653.169 622.194 Z" class="cls-4"/>
-    <path d="M559.397 854.867 L559.397 690.487 L587.813 720.239 L616.228 690.487 L616.228 854.867 Z" class="cls-1"/>
-    <path d="M518.194 381.267 L421.878 655.647 L278.081 374.231 L278.081 932.372 L518.194 941.752 Z" class="cls-1"/>
-  </g>
-  <g id="Layer_3" data-name="Layer 3">
-    <path d="M587.813 653.092 L653.169 580.199 L653.169 622.194 L589.054 666.25 L518.194 622.194 L518.194 580.199 Z" class="cls-5"/>
+    <path d="M117.5082 -2.77083 L394.4918 -2.77083 C459.38979 -2.77083 512 50.12409 512 115.37329 L512 393.85587 C512 459.10508 459.38979 512 394.4918 512 L117.5082 512 C52.61021 512 0 459.10508 0 393.85587 L0 115.37329 C0 50.12409 52.61021 -2.77083 117.5082 -2.77083 Z" fill="url(#linear-gradient-1)"/>
+    <g filter="url(#filter-1)">
+      <g>
+        <path d="M70.13563 56.07812 L358.19111 56.07812 C380.16051 56.07812 397.9702 72.98844 397.9702 93.84838 L397.9702 328.28446 C397.9702 349.1444 380.16051 366.05471 358.19111 366.05471 L70.13563 366.05471 C48.16625 366.05471 30.35654 349.1444 30.35654 328.28446 L30.35654 93.84838 C30.35654 72.98844 48.16625 56.07812 70.13563 56.07812 Z" fill="#263758" stroke="#647ba2" stroke-width="5"/>
+        <line x1="33.09993" y1="127.71137" x2="395.22682" y2="127.71137" fill="#000000" stroke="#657ca8" stroke-width="5" opacity="0.55"/>
+        <ellipse cx="74.25071" cy="95.1508" rx="9.60185" ry="9.11696" fill="#81a4d0" opacity="0.9"/>
+        <ellipse cx="108.54303" cy="95.1508" rx="9.60185" ry="9.11696" fill="#81a4d0" opacity="0.45"/>
+        <path d="M145.57873 114.68714 L441.86437 114.68714 C463.83377 114.68714 481.64346 131.59747 481.64346 152.4574 L481.64346 380.38136 C481.64346 401.24131 463.83377 418.15162 441.86437 418.15162 L145.57873 418.15162 C123.60936 418.15162 105.79964 401.24131 105.79964 380.38136 L105.79964 152.4574 C105.79964 131.59747 123.60936 114.68714 145.57873 114.68714 Z" fill="#263452" stroke="#7a8cb6" stroke-width="5"/>
+        <line x1="108.54303" y1="182.41312" x2="478.90007" y2="182.41312" fill="#000000" stroke="#8395c2" stroke-width="5" opacity="0.58"/>
+        <ellipse cx="146.95043" cy="149.85255" rx="9.60185" ry="9.11696" fill="#9aadd0" opacity="0.9"/>
+        <ellipse cx="181.24274" cy="149.85255" rx="9.60185" ry="9.11696" fill="#9aadd0" opacity="0.5"/>
+        <path d="M103.05626 185.01797 L403.45697 185.01797 C424.66877 185.01797 441.86437 201.34517 441.86437 221.4858 L441.86437 419.45404 C441.86437 439.59465 424.66877 455.92188 403.45697 455.92188 L103.05626 455.92188 C81.84444 455.92188 64.64886 439.59465 64.64886 419.45404 L64.64886 221.4858 C64.64886 201.34517 81.84444 185.01797 103.05626 185.01797 Z" fill="url(#linear-gradient-2)" stroke="#29abe2" stroke-width="8"/>
+        <line x1="71.50732" y1="260.55848" x2="435.00591" y2="260.55848" fill="#000000" opacity="0.7"/>
+        <ellipse cx="111.28641" cy="225.39307" rx="9.60185" ry="9.11696" fill="#48dde8"/>
+        <ellipse cx="145.57873" cy="225.39307" rx="9.60185" ry="9.11696" fill="#9e005d"/>
+      </g>
+    </g>
+    <path d="M125.37952 429.58419 C125.37952 455.04438 125.37952 274.33687 125.37952 274.33687 C125.37952 271.65285 128.33175 270.30868 130.05836 272.20658 L192.70741 341.07056 C193.77775 342.24709 195.51313 342.24709 196.58348 341.07056 L259.23253 272.20658 C260.95914 270.30868 263.91137 271.65285 263.91137 274.33687 C263.91137 274.33687 263.91137 452.16039 263.91137 429.58419" fill="none" stroke="url(#Ocean)" stroke-width="30" stroke-miterlimit="10"/>
+    <path d="M272.92359 435.32505 C272.92359 452.34841 272.92359 331.52254 272.92359 331.52254 C272.92359 329.72793 274.68239 328.82919 275.71103 330.09817 L313.03437 376.14247 C313.67203 376.92913 314.70589 376.92913 315.34355 376.14247 L352.6669 330.09817 C353.69553 328.82919 355.45433 329.72793 355.45433 331.52254 C355.45433 331.52254 355.45433 450.4201 355.45433 435.32505" fill="none" stroke="url(#linear-gradient-3)" stroke-width="22" stroke-miterlimit="10"/>
+    <line x1="68.34715" y1="248.25487" x2="438.7042" y2="248.25487" fill="#000000" stroke="#29abe2" stroke-width="5" opacity="0.58"/>
   </g>
 </svg>
